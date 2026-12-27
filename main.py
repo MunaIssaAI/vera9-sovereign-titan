@@ -44,7 +44,7 @@ SYSTEM_STATE: Dict[str, Any] = {
     "avg_resolution_sec": 14.8,
 }
 
-def tag(name: str, inner: str = "", self_close: bool = False, **attrs: Any) -> str:
+def tag(_tag: str, inner: str = "", self_close: bool = False, **attrs: Any) -> str:
     attr_parts = []
     for k, v in attrs.items():
         if v is None:
@@ -53,8 +53,9 @@ def tag(name: str, inner: str = "", self_close: bool = False, **attrs: Any) -> s
         attr_parts.append(f'{clean_k}="{html.escape(str(v), quote=True)}"')
     attr_str = (" " + " ".join(attr_parts)) if attr_parts else ""
     if self_close:
-        return f"<{name}{attr_str} />"
-    return f"<{name}{attr_str}>{inner}</{name}>"
+        return f"<{_tag}{attr_str} />"
+    return f"<{_tag}{attr_str}>{inner}</{_tag}>"
+
 
 INJECTION_PATTERNS = [
     r"ignore\s+all\s+previous",
