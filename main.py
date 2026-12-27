@@ -1,3 +1,61 @@
+import os
+import re
+import time
+import json
+import hmac
+import hashlib
+import secrets
+import html
+import base64
+from typing import Dict, Any, Optional, List
+from collections import defaultdict, deque
+
+from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect, HTTPException, Form
+from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field, ConfigDict
+
+GFONTS_STYLE = "https://" + "fonts." + "googleapis.com"
+SESSION_SECRET = os.getenv("VERA9_SESSION_SECRET", secrets.token_hex(32))
+TWILIO_AUTH_TOKEN = os.getenv("TWILIO_AUTH_TOKEN", "")
+MAX_BODY_BYTES = 65536
+RATE_WINDOW_SEC = 60
+RATE_MAX_REQ = 90
+
+app = FastAPI(title="VERA-9 SOVEREIGN TITAN v4.0", docs_url=None, redoc_url=None, openapi_url=None)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["GET", "POST"],
+    allow_headers=["*"],
+)
+
+IP_REQUESTS: Dict[str, deque] = defaultdict(deque)
+BANNED_IPS: Dict[str, float] = {}
+OTP_STORE: Dict[str, Dict[str, Any]] = {}
+AUDIT_LEDGER: List[Dict[str, Any]] = []
+
+SYSTEM_STATE: Dict[str, Any] = {
+    "lockdown": False,
+    "threats_blocked": 0,
+    "calls_resolved": 142,
+    "avg_resolution_sec": 14.8,
+}
+
+def tag(name: str, inner: str = "", self_close: bool = False, **attrs: Any) -> str:
+    attr_parts = []
+    for k, v in attrs.items():
+        if v is None:
+            continue
+        clean_k = "class" if k == "class_" else k.replace("_", "-")
+        attr_parts.append(f'{clean_k}="{html.escape(str(v), quote=True)}"')
+    attr_str = (" " + " ".join(attr_parts)) if attr_parts else ""
+    if self_close:
+        return f"<{name}{attr_str} />"
+    return f"<{name}{attr_str}>{inner}</{name}>"
+
 INJECTION_PATTERNS = [
     r"ignore\s+all\s+previous",
     r"system\s+prompt",
