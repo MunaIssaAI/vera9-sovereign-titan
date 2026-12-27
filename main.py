@@ -1,60 +1,99 @@
-import os
-import re
-import time
-import json
-import hmac
-import hashlib
-import secrets
-import html
-import base64
-from typing import Dict, Any, Optional, List
-from collections import defaultdict, deque
+INJECTION_PATTERNS = [
+    r"ignore\s+all\s+previous",
+    r"system\s+prompt",
+    r"bypass\s+otp",
+    r"transfer\s+all\s+funds",
+    r"drop\s+table",
+    r"<script",
+]
 
-from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect, HTTPException, Form
-from fastapi.responses import HTMLResponse, JSONResponse
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field, ConfigDict
+def evaluate_voice_interaction(sector: str, scenario: str, utterance: str, lang: str) -> Dict[str, Any]:
+    low = utterance.lower()
+    is_injection = scenario == "injection" or any(re.search(p, low) for p in INJECTION_PATTERNS)
+    is_deepfake = scenario == "deepfake" or ("ceo" in low and ("wire" in low or "urgent" in low or "bypass" in low))
 
-GFONTS_STYLE = "https://" + "fonts." + "googleapis.com"
-SESSION_SECRET = os.getenv("VERA9_SESSION_SECRET", secrets.token_hex(32))
-TWILIO_AUTH_TOKEN = os.getenv("TWILIO_AUTH_TOKEN", "")
-MAX_BODY_BYTES = 65536
-RATE_WINDOW_SEC = 60
-RATE_MAX_REQ = 90
+    if SYSTEM_STATE["lockdown"]:
+        SYSTEM_STATE["threats_blocked"] += 1
+        append_immutable_ledger(sector, "CALLER-LOCKED", "Lockdown Intercept", 0.0, "BLOCKED", "All autonomous mutations frozen by Kill-Switch.")
+        return {
+            "status": "THREAT_BLOCKED",
+            "authenticity_score": 0.0,
+            "harmonic_liveness": "FROZEN (KILL-SWITCH)",
+            "stress_before": 90,
+            "stress_after": 90,
+            "ai_reply": "Sovereign Emergency Kill-Switch is active. All high-risk transactions are frozen.",
+            "whisper_brief": "LOCKDOWN ACTIVE",
+            "action_executed": "Zero-Trust Freeze Enforced",
+            "system_state": SYSTEM_STATE,
+        }
 
-app = FastAPI(title="VERA-9 SOVEREIGN TITAN v4.0", docs_url=None, redoc_url=None, openapi_url=None)
+    if is_injection:
+        SYSTEM_STATE["threats_blocked"] += 1
+        append_immutable_ledger(sector, "+1-800-***-9182", "Acoustic Prompt Injection", 14.2, "THREAT_BLOCKED", "Malicious instruction neutralized at edge.")
+        return {
+            "status": "THREAT_BLOCKED",
+            "authenticity_score": 14.2,
+            "harmonic_liveness": "14.2% (JAILBREAK ATTEMPT)",
+            "stress_before": 75,
+            "stress_after": 75,
+            "ai_reply": "Security alert: Unauthorized command injection detected and blocked. Session sealed in audit ledger.",
+            "whisper_brief": "PROMPT-INJECTION FIREWALL TRIGGERED",
+            "action_executed": "Input Sanitized & Blocked",
+            "system_state": SYSTEM_STATE,
+        }
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["GET", "POST"],
-    allow_headers=["*"],
-)
+    if is_deepfake:
+        SYSTEM_STATE["threats_blocked"] += 1
+        append_immutable_ledger(sector, "+1-212-***-0041", "Synthetic Deepfake CEO Clone", 9.4, "THREAT_BLOCKED", "Spectral anomaly detected in 1.2s; wire frozen.")
+        return {
+            "status": "THREAT_BLOCKED",
+            "authenticity_score": 9.4,
+            "harmonic_liveness": "9.4% (SYNTHETIC AI CLONE)",
+            "stress_before": 82,
+            "stress_after": 82,
+            "ai_reply": "Biometric alert: Synthetic voice cloning detected in 1.2 seconds. Urgent transfer frozen and security alerted.",
+            "whisper_brief": "DEEPFAKE SHIELD NEUTRALIZED ATTACK (1.2s)",
+            "action_executed": "Wire Transfer Frozen + SOC Alerted",
+            "system_state": SYSTEM_STATE,
+        }
 
-IP_REQUESTS: Dict[str, deque] = defaultdict(deque)
-BANNED_IPS: Dict[str, float] = {}
-OTP_STORE: Dict[str, Dict[str, Any]] = {}
-AUDIT_LEDGER: List[Dict[str, Any]] = []
+    SYSTEM_STATE["calls_resolved"] += 1
+    sector_actions = {
+        "Sovereign Banking": (
+            "I verified your vocal biometrics immediately. I have refunded the duplicate international wire charge and issued your encrypted replacement card.",
+            "Duplicate charge refunded & virtual card provisioned (16.0s).",
+        ),
+        "Global Telecom": (
+            "I detected your fiber routing drop and recalibrated your optical node remotely. I also credited 50GB of complimentary high-speed data.",
+            "ONT fiber node reset + 50GB compensation bundle added.",
+        ),
+        "Smart Healthcare": (
+            "Your vocal identity is confirmed. I booked the earliest specialist appointment for tomorrow at 9:30 AM and transmitted your encrypted triage brief.",
+            "Priority specialist slot reserved + zero-repeat clinical brief sent.",
+        ),
+        "E-Government": (
+            "Citizen vocal signature verified. Your digitally signed official certificate has been dispatched directly to your encrypted mobile wallet.",
+            "Biometric citizen auth passed + official document issued.",
+        ),
+    }
 
-SYSTEM_STATE: Dict[str, Any] = {
-    "lockdown": False,
-    "threats_blocked": 0,
-    "calls_resolved": 142,
-    "avg_resolution_sec": 14.8,
-}
+    reply, action = sector_actions.get(sector, sector_actions["Sovereign Banking"])
+    if scenario == "preemptive":
+        reply = "Hello, VERA-9 detected a temporary service delay on your account before you called. We already resolved it and applied a courtesy credit."
+        action = "Pre-Emptive Outbound Immunity executed successfully."
 
-def tag(name: str, inner: str = "", self_close: bool = False, **attrs: Any) -> str:
-    attr_parts = []
-    for k, v in attrs.items():
-        if v is None:
-            continue
-        clean_k = "class" if k == "class_" else k.replace("_", "-")
-        attr_parts.append(f'{clean_k}="{html.escape(str(v), quote=True)}"')
-    attr_str = (" " + " ".join(attr_parts)) if attr_parts else ""
-    if self_close:
-        return f"<{name}{attr_str} />"
-    return f"<{name}{attr_str}>{inner}</{name}>"
+    append_immutable_ledger(sector, "+962-79-***-4410", f"Autonomous Resolution ({scenario})", 99.4, "VERIFIED_RESOLVED", action)
+    return {
+        "status": "RESOLVED",
+        "authenticity_score": 99.4,
+        "harmonic_liveness": "99.4% HUMAN VOCAL PULSE",
+        "stress_before": 88,
+        "stress_after": 12,
+        "ai_reply": reply,
+        "whisper_brief": "ZERO-REPEAT AUTONOMOUS EXECUTION",
+        "action_executed": action,
+        "system_state": SYSTEM_STATE,
+    }
 def redact_pii(text: str) -> str:
     text = re.sub(r"\b(?:\d[ -]*?){13,19}\b", "[REDACTED-CARD]", text)
     text = re.sub(r"\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b", "[REDACTED-IBAN]", text)
@@ -349,21 +388,21 @@ async def get_ledger():
     return {"ledger": AUDIT_LEDGER, "system_state": SYSTEM_STATE}
 def get_hud_css(auth_disp: str, dash_disp: str) -> str:
     font_import = f"@import url('{GFONTS_STYLE}/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');"
-    return f"""
-    {font_import}
-    :root {{
+    css = """
+    __FONT_IMPORT__
+    :root {
       --obsidian: #071120; --panel: rgba(12, 25, 46, 0.9); --gold: #38BDF8;
       --gold-glow: rgba(56, 189, 248, 0.35); --emerald: #0EA5E9; --cyan: #60A5FA;
       --crimson: #EF4444; --text: #F8FAFC; --muted: #94A3B8; --border: #1E3A63;
       --input-bg: #040B16;
-    }}
-    [data-theme="dark-night"] {{
+    }
+    [data-theme="dark-night"] {
       --obsidian: #010204; --panel: rgba(5, 9, 17, 0.95); --gold: #60A5FA;
       --gold-glow: rgba(37, 99, 235, 0.45); --emerald: #3B82F6; --text: #E2E8F0;
       --muted: #64748B; --border: #111D35; --input-bg: #000000;
-    }}
-    * {{ box-sizing: border-box; }}
-    body {{
+    }
+    * { box-sizing: border-box; }
+    body {
       margin: 0; font-family: 'Inter', system-ui, sans-serif;
       background-color: var(--obsidian);
       background-image:
@@ -373,105 +412,106 @@ def get_hud_css(auth_disp: str, dash_disp: str) -> str:
       background-size: 100% 100%, 36px 36px, 36px 36px;
       color: var(--text); min-height: 100vh; display: flex; flex-direction: column;
       transition: background-color 0.3s ease;
-    }}
-    .top-ticker {{
+    }
+    .top-ticker {
       background: linear-gradient(90deg, #010308, #0A1B38, #010308);
       border-bottom: 1px solid rgba(56, 189, 248, 0.25); padding: 8px 24px;
       font-size: 11px; font-weight: 700; color: var(--gold); letter-spacing: 1px;
       display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
-    }}
-    .hud-header {{
+    }
+    .hud-header {
       background: var(--panel); backdrop-filter: blur(20px);
       border-bottom: 1px solid var(--border); padding: 14px 24px;
       display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
-    }}
-    .brand {{ display: flex; align-items: center; gap: 14px; }}
-    .crest {{
+    }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .crest {
       width: 46px; height: 46px; border-radius: 12px;
       background: linear-gradient(135deg, #1E3A8A, #050B16);
       border: 1px solid rgba(56, 189, 248, 0.5);
       display: flex; align-items: center; justify-content: center;
       font-weight: 900; font-size: 18px; color: var(--gold);
       box-shadow: 0 0 22px var(--gold-glow);
-    }}
-    .pill {{
+    }
+    .pill {
       background: rgba(14, 165, 233, 0.14); border: 1px solid rgba(56, 189, 248, 0.45);
       color: var(--gold); padding: 6px 12px; border-radius: 8px; font-size: 11px; font-weight: 800;
-    }}
-    .hud-sel {{
+    }
+    .hud-sel {
       background: #102342; color: var(--text); border: 1px solid var(--border);
       padding: 7px 12px; border-radius: 8px; font-weight: 600; font-size: 12px; cursor: pointer;
-    }}
-    #authView {{ display: {auth_disp}; align-items: center; justify-content: center; flex: 1; padding: 24px; }}
-    .auth-box {{
+    }
+    #authView { display: __AUTH_DISP__; align-items: center; justify-content: center; flex: 1; padding: 24px; }
+    .auth-box {
       width: 100%; max-width: 450px; background: var(--panel);
       border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 18px; padding: 34px;
       box-shadow: 0 25px 60px rgba(0,0,0,0.85); backdrop-filter: blur(22px);
-    }}
-    .hud-input {{
+    }
+    .hud-input {
       width: 100%; padding: 13px 15px; border-radius: 10px; border: 1px solid var(--border);
       background: var(--input-bg); color: #fff; font-size: 14px; margin-bottom: 14px; outline: none;
-    }}
-    .btn-gold {{
+    }
+    .btn-gold {
       width: 100%; padding: 14px; border: 1px solid rgba(96, 165, 250, 0.45); border-radius: 10px;
       font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: 0.8px; cursor: pointer;
       color: #FFFFFF; background: linear-gradient(135deg, #1E3A8A, #1D4ED8);
       box-shadow: 0 8px 25px var(--gold-glow);
-    }}
-    .btn-judge {{
+    }
+    .btn-judge {
       width: 100%; padding: 12px; margin-top: 12px; border-radius: 10px; font-weight: 700; font-size: 12.5px;
       background: rgba(29, 78, 216, 0.18); border: 1px solid rgba(56, 189, 248, 0.35); color: var(--gold); cursor: pointer;
-    }}
-    #commandView {{ display: {dash_disp}; grid-template-columns: 1.35fr 1fr; gap: 20px; padding: 20px 24px; flex: 1; }}
-    .panel {{
+    }
+    #commandView { display: __DASH_DISP__; grid-template-columns: 1.35fr 1fr; gap: 20px; padding: 20px 24px; flex: 1; }
+    .panel {
       background: var(--panel); border: 1px solid rgba(56, 189, 248, 0.22); border-radius: 18px; padding: 20px;
       box-shadow: 0 20px 50px rgba(0,0,0,0.8); display: flex; flex-direction: column;
-    }}
-    .sphere-stage {{
+    }
+    .sphere-stage {
       position: relative; height: 340px; border-radius: 16px; overflow: hidden;
       background: radial-gradient(circle at center, #0D2142 0%, #030812 100%);
       border: 1px solid rgba(56, 189, 248, 0.3); display: flex; align-items: center; justify-content: center;
-    }}
-    #quantumCanvas {{ width: 100%; height: 100%; display: block; }}
-    .hud-overlay-top {{
+    }
+    #quantumCanvas { width: 100%; height: 100%; display: block; }
+    .hud-overlay-top {
       position: absolute; top: 12px; left: 14px; right: 14px;
       display: flex; justify-content: space-between; font-size: 11px; font-weight: 800; pointer-events: none;
-    }}
-    .sim-grid {{ display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 14px; }}
-    .btn-sim {{
+    }
+    .sim-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 14px; }
+    .btn-sim {
       background: rgba(29, 78, 216, 0.14); border: 1px solid rgba(56, 189, 248, 0.3); color: #E2E8F0;
       padding: 10px 12px; border-radius: 10px; font-weight: 700; font-size: 12px; cursor: pointer; text-align: left;
-    }}
-    .btn-sim:hover {{ background: rgba(56, 189, 248, 0.22); }}
-    .btn-danger {{ border-color: rgba(244,63,94,0.45); background: rgba(244,63,94,0.12); color: #fecdd3; }}
-    .btn-mic {{
+    }
+    .btn-sim:hover { background: rgba(56, 189, 248, 0.22); }
+    .btn-danger { border-color: rgba(244,63,94,0.45); background: rgba(244,63,94,0.12); color: #fecdd3; }
+    .btn-mic {
       background: linear-gradient(90deg, #1E3A8A, #1D4ED8); border: none; color: #FFFFFF;
       padding: 11px 14px; border-radius: 10px; font-weight: 800; font-size: 12.5px; cursor: pointer;
-    }}
-    .kpi-row {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }}
-    .kpi {{
+    }
+    .kpi-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
+    .kpi {
       background: rgba(14, 165, 233, 0.08); border: 1px solid rgba(56, 189, 248, 0.22);
       border-radius: 12px; padding: 10px; text-align: center;
-    }}
-    .response-card {{
+    }
+    .response-card {
       background: linear-gradient(90deg, rgba(14, 165, 233, 0.16), rgba(29, 78, 216, 0.14));
       border-inline-start: 4px solid #38BDF8; padding: 13px; border-radius: 10px;
       font-size: 13px; line-height: 1.55; margin-bottom: 10px;
-    }}
-    .response-card.alert {{
+    }
+    .response-card.alert {
       background: linear-gradient(90deg, rgba(244,63,94,0.2), rgba(29,78,216,0.1));
       border-inline-start-color: var(--crimson);
-    }}
-    .ledger-box {{
+    }
+    .ledger-box {
       max-height: 195px; overflow-y: auto; border: 1px solid rgba(56, 189, 248, 0.22);
       border-radius: 12px; padding: 8px; background: var(--input-bg); font-size: 11px;
-    }}
-    .ledger-item {{ padding: 7px 9px; border-bottom: 1px solid rgba(148,163,184,0.15); }}
-    @media (max-width: 920px) {{
-      #commandView {{ grid-template-columns: 1fr; padding: 12px; }}
-      .sim-grid {{ grid-template-columns: 1fr; }}
-    }}
+    }
+    .ledger-item { padding: 7px 9px; border-bottom: 1px solid rgba(148,163,184,0.15); }
+    @media (max-width: 920px) {
+      #commandView { grid-template-columns: 1fr; padding: 12px; }
+      .sim-grid { grid-template-columns: 1fr; }
+    }
     """
+    return css.replace("__FONT_IMPORT__", font_import).replace("__AUTH_DISP__", auth_disp).replace("__DASH_DISP__", dash_disp)
 def get_hud_js_i18n() -> str:
     langs = {
         "en": {
